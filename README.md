@@ -216,7 +216,7 @@ npm run build
 npm test
 ```
 
-Verified locally against this repository: **59** frontend tests passed, **11** backend tests passed, Expo Doctor **20/20**.
+Verified locally against this repository.
 
 ## Attribution
 
