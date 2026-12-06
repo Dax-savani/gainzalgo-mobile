@@ -83,7 +83,8 @@ Failed live data is never silently replaced with fabricated candles.
 - Compact header (Home reference, V2 Alpha badge, overflow, chart type)  
 - Indicator toolbar shows **EMA 9/21** with an info sheet disclosing it is not V2 Alpha  
 - BUY/SELL callout markers from EMA crossovers  
-- Soft GainzAlgo watermark + TradingView attribution preserved  
+- Soft GainzAlgo watermark retained; on-chart TradingView logo disabled via `attributionLogo: false`
+- Accessible TradingView attribution link in the strategy info menu  
 
 ## Replay
 
@@ -136,16 +137,18 @@ Edits update **draft** state. Saved rules stay active until **Save**. Closing wi
 
 ## Builds (prepared, not executed)
 
-Run EAS from `frontend/`:
+Run EAS from `frontend/` after `eas login` and linking/creating the Expo project:
 
 ```bash
 cd frontend
-# After Expo account / signing setup:
-eas build --profile preview --platform android   # APK
-eas build --profile preview --platform ios       # requires Apple signing
+# Ensure frontend/.env EXPO_PUBLIC_EMAIL_API_URL is set for the build environment
+# (EAS env or eas.json env) so release clients point at the deployed backend.
+eas build --profile preview --platform android   # installable APK (client deliverable)
+eas build --profile preview --platform ios       # IPA; requires Apple Developer Program + credentials
+eas build --profile production --platform android  # AAB (Play Store), not the trial APK
 ```
 
-`frontend/eas.json` defines `development`, `preview` (Android APK), and `production` profiles. Do not claim an installable IPA without Apple credentials.
+`frontend/eas.json` defines `development`, `preview` (Android `apk`), and `production` (Android `app-bundle`). Do not claim an installable IPA without Apple credentials.
 
 ## Validation
 
@@ -177,10 +180,13 @@ Mobile app (`frontend/`) → `EXPO_PUBLIC_EMAIL_API_URL` → `backend/` (Express
 1. Copy `backend/.env.example` → `backend/.env` and set required secrets.  
 2. `cd backend && npm install && npm run migrate && npm run dev`  
 3. Set `frontend/.env` `EXPO_PUBLIC_EMAIL_API_URL` to the deployed HTTPS backend URL. Never put Brevo keys in the app.  
-4. Alerts → Destinations → allowlisted email → **Send confirmation link** → confirm in browser → **Verified**.  
-5. Enable Email on the saved rule and/or **Send test email**.
+4. Backend recipient mode (`EMAIL_RECIPIENT_MODE`):
+   - `allowlist` (default) — only `EMAIL_ALLOWED_RECIPIENTS`
+   - `public` — any valid email may request verification; PostgreSQL-backed abuse quotas still apply  
+5. Alerts → Destinations → enter email → **Send confirmation link** → confirm in browser → **Verified**.  
+6. Enable Email on the saved rule and/or **Send test email**.
 
-Provider acceptance ≠ inbox delivery. Gmail DKIM/DMARC warnings may block sends. Foreground signal evaluation only.
+Alert/test mail is sent only to the verified address for that anonymous installation. Clients cannot set sender, subject, or HTML. Provider acceptance ≠ inbox delivery. Foreground signal evaluation only. See [`backend/README.md`](./backend/README.md).
 
 ## Architecture (brief)
 
@@ -196,13 +202,16 @@ Provider acceptance ≠ inbox delivery. Gmail DKIM/DMARC warnings may block send
 
 - EMA 9/21 ≠ proprietary V2 Alpha  
 - Single-pair demo only  
-- Email requires configured backend + Brevo + allowlisted recipients  
-- No continuous background alert monitoring  
+- Email requires configured backend + Brevo; public mode still subject to free-tier quotas  
+- Backend does not independently re-validate EMA crossovers against Binance (payload shape, freshness, verified recipient, quotas, dedupe)  
+- No continuous background alert monitoring (foreground-only)  
 - Local push notifications not enabled in this Expo Go–friendly build  
 - Aggregate-trade Replay ≠ raw ticks  
 - Binance endpoints may be region-restricted  
 - Pixel parity with gainzalgo.com is approximate on devices not measured against the live site  
+- EAS cloud builds require an Expo account / project link; iOS IPA requires Apple Developer signing  
+- SDK 58 splash uses the `expo-splash-screen` config plugin (package not installed yet; `frontend/assets/splash-icon.png` is present for Phase 7 wiring)  
 
 ## License / attribution
 
-TradingView Lightweight Charts license and attribution logo remain in place. This trial does not claim GainzAlgo production ownership or proprietary signal IP.
+TradingView Lightweight Charts remains Apache-2.0 licensed (`frontend/assets/chart/LIGHTWEIGHT_CHARTS_LICENSE`, `NOTICE`). The on-chart TV logo is disabled; attribution is provided in the strategy information menu. This trial does not claim GainzAlgo production ownership or proprietary signal IP.

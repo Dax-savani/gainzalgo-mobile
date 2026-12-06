@@ -1,6 +1,6 @@
 {
   "expo": {
-    "name": "GainzAlgo Mobile Trial",
+    "name": "GainzAlgo",
     "slug": "gainzalgo-mobile-trial",
     "version": "0.1.0",
     "orientation": "portrait",
@@ -16,7 +16,7 @@
       "package": "com.gainzalgo.mobile.trial",
       "versionCode": 1,
       "adaptiveIcon": {
-        "backgroundColor": "#0C0C0E",
+        "backgroundColor": "#111111",
         "foregroundImage": "./assets/android-icon-foreground.png",
         "backgroundImage": "./assets/android-icon-background.png",
         "monochromeImage": "./assets/android-icon-monochrome.png"
@@ -27,7 +27,16 @@
       "favicon": "./assets/favicon.png"
     },
     "plugins": [
-      "expo-secure-store"
+      "expo-secure-store",
+      [
+        "expo-splash-screen",
+        {
+          "backgroundColor": "#111111",
+          "image": "./assets/splash-icon.png",
+          "imageWidth": 200,
+          "resizeMode": "contain"
+        }
+      ]
     ]
   }
 }
