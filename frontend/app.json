@@ -37,6 +37,12 @@
           "resizeMode": "contain"
         }
       ]
-    ]
+    ],
+    "extra": {
+      "eas": {
+        "projectId": "2037450e-5400-41bc-8041-838e437b725c"
+      }
+    },
+    "owner": "savani"
   }
 }
