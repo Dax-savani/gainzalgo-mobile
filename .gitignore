@@ -70,7 +70,12 @@ coverage/
 tmp/
 temp/
 
-
+# Local IDE / agent tooling (keep local; do not publish)
+.cursor/
+.cursorrules
+.idea/
+.vscode/
+AGENTS.md
 
 # Temporary leftovers if Expo locked old root folders during restructure
 src__old/
