@@ -13,10 +13,24 @@ expo-env.d.ts
 .kotlin/
 *.orig.*
 *.jks
+*.keystore
 *.p8
 *.p12
 *.key
 *.mobileprovision
+*.pem
+
+# Credentials and secrets
+.env
+.env.*
+!.env.example
+*.secret
+secrets/
+credentials/
+google-services.json
+GoogleService-Info.plist
+auth.json
+service-account*.json
 
 # Metro
 .metro-health-check*
@@ -26,9 +40,9 @@ npm-debug.*
 yarn-debug.*
 yarn-error.*
 
-# macOS
+# macOS / OS
 .DS_Store
-*.pem
+Thumbs.db
 
 # local env files
 .env*.local
@@ -39,3 +53,13 @@ yarn-error.*
 # generated native folders
 /ios
 /android
+
+# local builds and artifacts
+*.apk
+*.aab
+*.ipa
+*.dSYM.zip
+*.jsbundle
+coverage/
+tmp/
+temp/

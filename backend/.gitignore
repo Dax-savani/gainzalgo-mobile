@@ -1,0 +1,15 @@
+node_modules/
+dist/
+.env
+.env.local
+.env.production
+.env.*.local
+*.log
+coverage/
+tmp/
+temp/
+*.pem
+*.key
+*.p12
+*.keystore
+.DS_Store
