@@ -12,23 +12,17 @@ import {
 } from '../repositories/email.repository.js';
 import {
   finalizeDelivery,
-  incrementRateLimit,
   tryReserveDelivery,
 } from '../repositories/delivery.repository.js';
 import { buildVerificationEmail } from '../templates/verificationEmail.js';
 import { generateSecureToken, hashToken } from '../utils/tokens.js';
-import { emailSchema, isEmailAllowed } from '../utils/validation.js';
+import { isRecipientPermitted } from '../utils/rateLimitPolicy.js';
+import { emailSchema } from '../utils/validation.js';
 import { sendTransactionalEmail } from './brevo.service.js';
+import { EmailServiceError } from './emailErrors.js';
+import { enforceVerificationQuotas } from './emailQuota.service.js';
 
-export class EmailServiceError extends Error {
-  constructor(
-    message: string,
-    readonly status: number,
-    readonly code: string,
-  ) {
-    super(message);
-  }
-}
+export { EmailServiceError };
 
 export async function requestEmailVerification(options: {
   installationId: string;
@@ -42,9 +36,17 @@ export async function requestEmailVerification(options: {
   }
   const email = parsed.data;
 
-  if (!isEmailAllowed(email, env.allowedRecipients)) {
+  if (
+    !isRecipientPermitted({
+      email,
+      mode: env.recipientMode,
+      allowlist: env.allowedRecipients,
+    })
+  ) {
     throw new EmailServiceError(
-      'This recipient is not on the assessment allowlist.',
+      env.recipientMode === 'allowlist'
+        ? 'This recipient is not on the assessment allowlist.'
+        : 'This recipient is not permitted.',
       403,
       'recipient_not_allowed',
     );
@@ -64,34 +66,11 @@ export async function requestEmailVerification(options: {
     }
   }
 
-  const installCount = await incrementRateLimit(
-    `install:${options.installationId}`,
-  );
-  if (installCount > env.EMAIL_DAILY_LIMIT_PER_INSTALLATION) {
-    throw new EmailServiceError(
-      'Daily email limit reached for this installation.',
-      429,
-      'installation_limit',
-    );
-  }
-
-  const globalCount = await incrementRateLimit('global');
-  if (globalCount > env.EMAIL_GLOBAL_DAILY_LIMIT) {
-    throw new EmailServiceError(
-      'Global daily email limit reached.',
-      429,
-      'global_limit',
-    );
-  }
-
-  const ipCount = await incrementRateLimit(`ip:${options.clientIp}`);
-  if (ipCount > env.EMAIL_DAILY_LIMIT_PER_INSTALLATION) {
-    throw new EmailServiceError(
-      'Too many email requests from this network.',
-      429,
-      'ip_limit',
-    );
-  }
+  await enforceVerificationQuotas({
+    installationId: options.installationId,
+    email,
+    clientIp: options.clientIp,
+  });
 
   await invalidatePendingVerifications(options.installationId);
   await upsertUnverifiedEmail(options.installationId, email);
@@ -184,7 +163,10 @@ export async function confirmEmailVerification(rawToken: string) {
   if (!consumed) {
     return { state: 'expired' as const };
   }
+  // Bind verification to the token's email only — stale tokens for a
+  // previous address cannot verify a replacement destination.
   await markEmailVerified(consumed.installation_id, consumed.email_address);
+  await invalidatePendingVerifications(consumed.installation_id);
   return {
     state: 'success' as const,
     email: consumed.email_address,

@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import {
   ActivityIndicator,
   Pressable,
@@ -30,6 +30,7 @@ interface DestinationsTabProps {
   emailAddress: string;
   destinations: DestinationRecord[];
   onChangeEmail: (value: string) => void;
+  onBeginEmailEdit?: () => void;
   onRequestConfirmation: (email: string) => Promise<{ ok: boolean; message: string }>;
   onSendTestEmail: () => Promise<{ ok: boolean; message: string }>;
   onRemoveEmail: () => Promise<{ ok: boolean; message: string }>;
@@ -52,6 +53,7 @@ export function DestinationsTab({
   emailAddress,
   destinations,
   onChangeEmail,
+  onBeginEmailEdit,
   onRequestConfirmation,
   onSendTestEmail,
   onRemoveEmail,
@@ -64,15 +66,52 @@ export function DestinationsTab({
   const [url, setUrl] = useState('');
   const [message, setMessage] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
-  const emailStatus = getEmailDeliveryStatus(emailAddress, {
-    configured: Boolean(emailConfig?.address),
+  // Local controlled draft so live chart re-renders / remote status sync
+  // cannot wipe keystrokes or reset cursor position.
+  const [emailInput, setEmailInput] = useState(emailAddress);
+  const [emailInputDirty, setEmailInputDirty] = useState(false);
+  const [changeEmailMode, setChangeEmailMode] = useState(false);
+  const emailInputRef = useRef(emailInput);
+  emailInputRef.current = emailInput;
+
+  useEffect(() => {
+    if (emailInputDirty || changeEmailMode) {
+      return;
+    }
+    setEmailInput(emailAddress);
+  }, [emailAddress, emailInputDirty, changeEmailMode]);
+
+  useEffect(() => {
+    if (
+      emailConfig?.verified &&
+      emailConfig.address &&
+      emailInputRef.current.trim().toLowerCase() ===
+        emailConfig.address.trim().toLowerCase()
+    ) {
+      setChangeEmailMode(false);
+      setEmailInputDirty(false);
+      setEmailInput(emailConfig.address);
+    }
+  }, [emailConfig?.address, emailConfig?.verified]);
+
+  const showEmailEditor = !emailConfig?.verified || changeEmailMode;
+  const emailStatus = getEmailDeliveryStatus(emailInput, {
+    configured: Boolean(emailConfig?.address || emailInput.trim()),
     email: emailConfig?.address ?? null,
-    verified: Boolean(emailConfig?.verified),
+    verified: Boolean(emailConfig?.verified) && !changeEmailMode,
     verifiedAt: emailConfig?.verifiedAt ?? null,
-    awaitingVerification: Boolean(emailConfig?.awaitingVerification),
+    awaitingVerification:
+      Boolean(emailConfig?.awaitingVerification) && !changeEmailMode,
     pendingExpiresAt: null,
     serviceAvailable: isEmailApiConfigured(),
   });
+
+  const handleEmailChange = (value: string) => {
+    setEmailInputDirty(true);
+    setEmailInput(value);
+    onBeginEmailEdit?.();
+    onChangeEmail(value);
+  };
 
   return (
     <View style={styles.root}>
@@ -92,10 +131,10 @@ export function DestinationsTab({
           <Text style={styles.body}>{emailStatus.message}</Text>
         ) : null}
 
-        {emailConfig?.verified ? (
+        {!showEmailEditor ? (
           <>
             <Text style={styles.verifiedLabel}>Verified</Text>
-            <Text style={styles.verifiedEmail}>{emailConfig.address}</Text>
+            <Text style={styles.verifiedEmail}>{emailConfig?.address}</Text>
             <View style={styles.emailActions}>
               <Pressable
                 style={styles.secondaryButton}
@@ -111,6 +150,10 @@ export function DestinationsTab({
               </Pressable>
               <Pressable
                 onPress={() => {
+                  onBeginEmailEdit?.();
+                  setChangeEmailMode(true);
+                  setEmailInputDirty(true);
+                  setEmailInput('');
                   onChangeEmail('');
                   setMessage('Enter a new address to re-verify.');
                 }}
@@ -121,6 +164,9 @@ export function DestinationsTab({
                 onPress={async () => {
                   setBusy(true);
                   const result = await onRemoveEmail();
+                  setChangeEmailMode(false);
+                  setEmailInputDirty(false);
+                  setEmailInput('');
                   setMessage(result.message);
                   setBusy(false);
                 }}
@@ -134,8 +180,8 @@ export function DestinationsTab({
             <Text style={styles.meta}>Change alert email</Text>
             <TextInput
               style={styles.input}
-              value={emailAddress}
-              onChangeText={onChangeEmail}
+              value={emailInput}
+              onChangeText={handleEmailChange}
               autoCapitalize="none"
               keyboardType="email-address"
               placeholder="alert@example.com"
@@ -152,8 +198,11 @@ export function DestinationsTab({
               disabled={!emailStatus.confirmationAvailable || busy}
               onPress={async () => {
                 setBusy(true);
-                const result = await onRequestConfirmation(emailAddress);
+                const result = await onRequestConfirmation(emailInput);
                 setMessage(result.message);
+                if (result.ok) {
+                  setEmailInputDirty(false);
+                }
                 setBusy(false);
               }}
               accessibilityRole="button"
@@ -172,9 +221,9 @@ export function DestinationsTab({
         )}
 
         <Text style={styles.status}>
-          {emailConfig?.verified
+          {!showEmailEditor && emailConfig?.verified
             ? 'Status: verified'
-            : emailConfig?.awaitingVerification
+            : emailConfig?.awaitingVerification && !changeEmailMode
               ? 'Status: awaiting verification'
               : 'Status: unverified'}
         </Text>

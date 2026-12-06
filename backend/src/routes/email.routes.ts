@@ -17,7 +17,7 @@ export const emailRouter = Router();
 emailRouter.post(
   '/api/email/request-verification',
   requireInstallationAuth,
-  createIpRateLimiter({ windowMs: 60_000, max: 10 }),
+  createIpRateLimiter({ windowMs: 60_000, max: 8 }),
   async (req, res, next) => {
     try {
       await requestVerification(req, res);

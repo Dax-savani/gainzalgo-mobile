@@ -59,14 +59,19 @@ export async function finalizeDelivery(options: {
   );
 }
 
+/**
+ * Atomically increments a persistent rate-limit counter for the given window.
+ * `windowStart` may be a day (`YYYY-MM-DD`) or hour (`YYYY-MM-DDTHH`) id.
+ * Concurrent callers serialize on the row conflict update.
+ */
 export async function incrementRateLimit(
   bucketKey: string,
+  windowStart: string = new Date().toISOString().slice(0, 10),
   db: pg.Pool | pg.PoolClient = getPool(),
 ): Promise<number> {
-  const today = new Date().toISOString().slice(0, 10);
   const result = await db.query<{ count: number }>(
     `INSERT INTO email_rate_limits (bucket_key, window_start, count, updated_at)
-     VALUES ($1, $2::date, 1, NOW())
+     VALUES ($1, $2, 1, NOW())
      ON CONFLICT (bucket_key) DO UPDATE
        SET count = CASE
              WHEN email_rate_limits.window_start = EXCLUDED.window_start
@@ -76,7 +81,7 @@ export async function incrementRateLimit(
            window_start = EXCLUDED.window_start,
            updated_at = NOW()
      RETURNING count`,
-    [bucketKey, today],
+    [bucketKey, windowStart],
   );
   return result.rows[0]?.count ?? 1;
 }

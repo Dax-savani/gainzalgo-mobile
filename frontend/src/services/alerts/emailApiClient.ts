@@ -31,6 +31,47 @@ function getApiBaseUrl(): string | null {
   return raw.replace(/\/$/, '');
 }
 
+function mapEmailApiMessage(
+  response: { ok: boolean; status: number; data: Record<string, unknown> },
+  labels: { success: string; fallback: string },
+): string {
+  const serverMessage =
+    typeof response.data.message === 'string' ? response.data.message.trim() : '';
+  if (serverMessage) {
+    return serverMessage;
+  }
+  if (response.ok) {
+    return labels.success;
+  }
+  const code =
+    typeof response.data.code === 'string' ? response.data.code : '';
+  switch (code) {
+    case 'invalid_email':
+      return 'Enter a valid email address.';
+    case 'resend_cooldown':
+      return 'Please wait before requesting another confirmation email.';
+    case 'recipient_not_allowed':
+      return 'This recipient is not permitted.';
+    case 'rate_limited':
+    case 'installation_limit':
+    case 'recipient_limit':
+    case 'ip_limit':
+    case 'global_limit':
+    case 'recipient_verify_limit':
+    case 'installation_verify_limit':
+    case 'ip_verify_limit':
+    case 'verify_global_limit':
+    case 'test_limit':
+      return 'Email rate limit reached. Try again later.';
+    case 'timeout':
+    case 'network_error':
+    case 'service_unavailable':
+      return 'Email service temporarily unavailable. Retry shortly.';
+    default:
+      return labels.fallback;
+  }
+}
+
 export function isEmailApiConfigured(): boolean {
   return getApiBaseUrl() != null;
 }
@@ -211,12 +252,10 @@ export async function requestEmailVerification(email: string): Promise<{
   });
   return {
     ok: response.ok,
-    message: String(
-      response.data.message ??
-        (response.ok
-          ? 'Confirmation email accepted by the provider.'
-          : 'Unable to send confirmation email.'),
-    ),
+    message: mapEmailApiMessage(response, {
+      success: 'Confirmation email accepted by the provider.',
+      fallback: 'Unable to send confirmation email.',
+    }),
   };
 }
 
@@ -235,10 +274,10 @@ export async function sendTestEmailRequest(): Promise<{
   });
   return {
     ok: response.ok,
-    message: String(
-      response.data.message ??
-        (response.ok ? 'Test email accepted.' : 'Test email failed.'),
-    ),
+    message: mapEmailApiMessage(response, {
+      success: 'Test email accepted.',
+      fallback: 'Test email failed.',
+    }),
   };
 }
 

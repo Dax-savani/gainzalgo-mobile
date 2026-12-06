@@ -51,6 +51,7 @@ export function useAlerts(chartTimeframe: ChartTimeframe) {
   const removeDraftRule = useAlertsStore((state) => state.removeDraftRule);
   const ensureDraftRule = useAlertsStore((state) => state.ensureDraftRule);
   const setDraftEmail = useAlertsStore((state) => state.setDraftEmail);
+  const beginEmailEdit = useAlertsStore((state) => state.beginEmailEdit);
   const applyRemoteEmailStatus = useAlertsStore(
     (state) => state.applyRemoteEmailStatus,
   );
@@ -75,8 +76,11 @@ export function useAlerts(chartTimeframe: ChartTimeframe) {
     try {
       const result = await refreshEmailStatus();
       if (result.status) {
+        // Pass remote fields only. Never inject the local draft address into
+        // the remote payload — that previously caused status sync to clobber
+        // in-progress typing whenever this callback was recreated.
         applyRemoteEmailStatus({
-          email: result.status.email ?? draft.email?.address ?? null,
+          email: result.status.email,
           verified: result.status.verified,
           verifiedAt: result.status.verifiedAt,
           awaitingVerification: result.status.awaitingVerification,
@@ -89,7 +93,7 @@ export function useAlerts(chartTimeframe: ChartTimeframe) {
     } finally {
       syncInFlight.current = false;
     }
-  }, [applyRemoteEmailStatus, draft.email?.address]);
+  }, [applyRemoteEmailStatus]);
 
   const stopEmailPolling = useCallback(() => {
     if (pollTimer.current) {
@@ -125,10 +129,9 @@ export function useAlerts(chartTimeframe: ChartTimeframe) {
       stopEmailPolling();
       return;
     }
+    // Sync once when the panel opens or the tab changes — not on every
+    // draft email keystroke (syncEmailStatus is intentionally address-stable).
     void syncEmailStatus();
-    if (activeTab === 'destinations') {
-      void syncEmailStatus();
-    }
   }, [activeTab, panelOpen, stopEmailPolling, syncEmailStatus]);
 
   useEffect(() => {
@@ -186,10 +189,12 @@ export function useAlerts(chartTimeframe: ChartTimeframe) {
 
   const requestConfirmation = useCallback(
     async (email: string) => {
-      const result = await sendConfirmationEmail(email);
+      const normalized = email.trim().toLowerCase();
+      const result = await sendConfirmationEmail(normalized);
       if (result.ok) {
+        setDraftEmail(normalized);
         applyRemoteEmailStatus({
-          email: email.trim().toLowerCase(),
+          email: normalized,
           verified: false,
           awaitingVerification: true,
           confirmationAvailable: true,
@@ -198,7 +203,7 @@ export function useAlerts(chartTimeframe: ChartTimeframe) {
       }
       return result;
     },
-    [applyRemoteEmailStatus, startEmailPolling],
+    [applyRemoteEmailStatus, setDraftEmail, startEmailPolling],
   );
 
   const sendTestEmail = useCallback(async () => {
@@ -291,6 +296,7 @@ export function useAlerts(chartTimeframe: ChartTimeframe) {
     removeDraftRule,
     ensureDraftRule,
     setDraftEmail,
+    beginEmailEdit,
     addDestinationValidated,
     removeDestination,
     saveDraft,

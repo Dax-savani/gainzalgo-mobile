@@ -1,6 +1,6 @@
 import type { NextFunction, Request, Response } from 'express';
 
-import { EmailServiceError } from '../services/emailVerification.service.js';
+import { EmailServiceError } from '../services/emailErrors.js';
 
 export function errorHandler(
   error: unknown,

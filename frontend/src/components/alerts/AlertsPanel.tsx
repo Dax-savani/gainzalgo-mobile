@@ -132,6 +132,7 @@ export function AlertsPanel({ alerts }: { alerts: AlertsApi }) {
                   emailAddress={alerts.draft.email?.address ?? ''}
                   destinations={alerts.draft.destinations}
                   onChangeEmail={alerts.setDraftEmail}
+                  onBeginEmailEdit={alerts.beginEmailEdit}
                   onRequestConfirmation={alerts.requestConfirmation}
                   onSendTestEmail={alerts.sendTestEmail}
                   onRemoveEmail={alerts.removeEmailDestination}

@@ -1,19 +1,22 @@
 import { loadEnv } from '../config/env.js';
 import {
   finalizeDelivery,
-  incrementRateLimit,
   tryReserveDelivery,
 } from '../repositories/delivery.repository.js';
 import { getEmailDestination } from '../repositories/email.repository.js';
 import { buildTradingAlertEmail } from '../templates/tradingAlertEmail.js';
 import { buildTestEmail } from '../templates/testEmail.js';
+import { canSendToVerifiedRecipient } from '../utils/rateLimitPolicy.js';
 import {
   alertEventSchema,
-  isEmailAllowed,
   type AlertEventPayload,
 } from '../utils/validation.js';
 import { sendTransactionalEmail } from './brevo.service.js';
-import { EmailServiceError } from './emailVerification.service.js';
+import { EmailServiceError } from './emailErrors.js';
+import {
+  enforceTestEmailQuotas,
+  enforceTotalSendQuotas,
+} from './emailQuota.service.js';
 
 const MAX_EVENT_AGE_MS = 15 * 60_000;
 
@@ -27,15 +30,25 @@ export async function sendTestEmail(installationId: string, clientIp: string) {
       'email_unverified',
     );
   }
-  if (!isEmailAllowed(destination.email_address, env.allowedRecipients)) {
+  if (
+    !canSendToVerifiedRecipient({
+      mode: env.recipientMode,
+      allowlist: env.allowedRecipients,
+      verifiedEmail: destination.email_address,
+    })
+  ) {
     throw new EmailServiceError(
-      'Recipient is not allowlisted.',
+      'Recipient is not permitted for delivery.',
       403,
       'recipient_not_allowed',
     );
   }
 
-  await enforceDailyLimits(installationId, clientIp);
+  await enforceTestEmailQuotas({
+    installationId,
+    email: destination.email_address,
+    clientIp,
+  });
 
   const eventId = `test-${installationId}-${Math.floor(Date.now() / 60_000)}`;
   const reserved = await tryReserveDelivery({
@@ -121,15 +134,25 @@ export async function sendAlertEmail(
       'email_unverified',
     );
   }
-  if (!isEmailAllowed(destination.email_address, env.allowedRecipients)) {
+  if (
+    !canSendToVerifiedRecipient({
+      mode: env.recipientMode,
+      allowlist: env.allowedRecipients,
+      verifiedEmail: destination.email_address,
+    })
+  ) {
     throw new EmailServiceError(
-      'Recipient is not allowlisted.',
+      'Recipient is not permitted for delivery.',
       403,
       'recipient_not_allowed',
     );
   }
 
-  await enforceDailyLimits(installationId, clientIp);
+  await enforceTotalSendQuotas({
+    installationId,
+    email: destination.email_address,
+    clientIp,
+  });
 
   const reserved = await tryReserveDelivery({
     installationId,
@@ -184,34 +207,6 @@ export async function sendAlertEmail(
     message:
       'Alert email accepted by the provider. This is not proof of inbox delivery.',
   };
-}
-
-async function enforceDailyLimits(installationId: string, clientIp: string) {
-  const env = loadEnv();
-  const installCount = await incrementRateLimit(`install:${installationId}`);
-  if (installCount > env.EMAIL_DAILY_LIMIT_PER_INSTALLATION) {
-    throw new EmailServiceError(
-      'Daily email limit reached for this installation.',
-      429,
-      'installation_limit',
-    );
-  }
-  const globalCount = await incrementRateLimit('global');
-  if (globalCount > env.EMAIL_GLOBAL_DAILY_LIMIT) {
-    throw new EmailServiceError(
-      'Global daily email limit reached.',
-      429,
-      'global_limit',
-    );
-  }
-  const ipCount = await incrementRateLimit(`ip:${clientIp}`);
-  if (ipCount > env.EMAIL_DAILY_LIMIT_PER_INSTALLATION) {
-    throw new EmailServiceError(
-      'Too many email requests from this network.',
-      429,
-      'ip_limit',
-    );
-  }
 }
 
 export type { AlertEventPayload };

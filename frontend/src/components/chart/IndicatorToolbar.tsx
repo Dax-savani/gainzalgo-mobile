@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import {
+  Linking,
   Modal,
   Pressable,
   StyleSheet,
@@ -125,6 +126,21 @@ export function IndicatorToolbar({
               BUY when EMA(9) crosses above EMA(21). SELL when EMA(9) crosses
               below EMA(21). Evaluation uses completed Binance candles only.
             </Text>
+            <Text style={styles.infoBody}>
+              Charts powered by TradingView Lightweight Charts™ (Apache-2.0).
+            </Text>
+            <Pressable
+              onPress={() => {
+                void Linking.openURL('https://www.tradingview.com/');
+              }}
+              accessibilityRole="link"
+              accessibilityLabel="TradingView website"
+              accessibilityHint="Opens tradingview.com in the browser"
+            >
+              <Text style={styles.attributionLink}>
+                TradingView — tradingview.com
+              </Text>
+            </Pressable>
             <Pressable
               style={styles.infoClose}
               onPress={() => setInfoOpen(false)}
@@ -206,6 +222,12 @@ const styles = StyleSheet.create({
     ...typography.caption,
     color: colors.textSecondary,
     lineHeight: 16,
+  },
+  attributionLink: {
+    ...typography.caption,
+    color: colors.accentGreen,
+    fontWeight: '600',
+    textDecorationLine: 'underline',
   },
   infoClose: {
     alignSelf: 'flex-end',

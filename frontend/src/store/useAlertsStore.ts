@@ -22,6 +22,7 @@ import {
   saveDestinationSecret,
 } from '../services/alerts/alertPersistence';
 import { maskDestinationUrl } from '../utils/alertValidation';
+import { mergeRemoteEmailStatus } from '../utils/emailDraftMerge';
 
 function cloneConfig(config: AlertsConfig): AlertsConfig {
   return JSON.parse(JSON.stringify(config)) as AlertsConfig;
@@ -46,6 +47,8 @@ interface AlertsStore {
   lastEvaluated: Record<string, number>;
   recentEventIds: string[];
   notice: string | null;
+  /** True while the user is editing the Destinations email field. */
+  emailEditActive: boolean;
 
   hydrate: (timeframe?: ChartTimeframe) => Promise<void>;
   openPanel: (tab?: AlertsTabId) => void;
@@ -65,6 +68,7 @@ interface AlertsStore {
   ensureDraftRule: (timeframe: ChartTimeframe) => void;
 
   setDraftEmail: (address: string) => void;
+  beginEmailEdit: () => void;
   applyRemoteEmailStatus: (status: {
     email: string | null;
     verified: boolean;
@@ -108,6 +112,7 @@ export const useAlertsStore = create<AlertsStore>((set, get) => ({
   lastEvaluated: {},
   recentEventIds: [],
   notice: null,
+  emailEditActive: false,
 
   hydrate: async (timeframe = toAlertTimeframe(DEFAULT_TIMEFRAME)) => {
     const loaded = await loadAlertsPublicState(toAlertTimeframe(timeframe));
@@ -119,6 +124,7 @@ export const useAlertsStore = create<AlertsStore>((set, get) => ({
       lastEvaluated: loaded.lastEvaluated,
       recentEventIds: loaded.recentEventIds,
       error: null,
+      emailEditActive: false,
     });
   },
 
@@ -183,14 +189,17 @@ export const useAlertsStore = create<AlertsStore>((set, get) => ({
     }
   },
 
+  beginEmailEdit: () => set({ emailEditActive: true }),
+
   setDraftEmail: (address) => {
     const draft = cloneConfig(get().draft);
-    const trimmed = address.trim();
+    // Keep raw keystrokes in draft; trim only for comparisons / submit paths.
+    const nextAddress = address;
     const previous = draft.email?.address?.toLowerCase() ?? '';
-    const changed = trimmed.toLowerCase() !== previous;
-    draft.email = trimmed
+    const changed = nextAddress.trim().toLowerCase() !== previous.trim();
+    draft.email = nextAddress.trim().length > 0
       ? {
-          address: trimmed,
+          address: nextAddress,
           verified: changed ? false : Boolean(draft.email?.verified),
           confirmationAvailable: true,
           awaitingVerification: changed
@@ -205,37 +214,31 @@ export const useAlertsStore = create<AlertsStore>((set, get) => ({
         channels: { ...draft.rules[0].channels, email: false },
       };
     }
-    set({ draft, dirty: !configsEqual(get().saved, draft) });
+    set({
+      draft,
+      dirty: !configsEqual(get().saved, draft),
+      emailEditActive: true,
+    });
   },
 
   applyRemoteEmailStatus: (status) => {
     const draft = cloneConfig(get().draft);
     const saved = cloneConfig(get().saved);
-    const nextEmail: EmailDestinationConfig | null = status.email
-      ? {
-          address: status.email,
-          verified: status.verified,
-          confirmationAvailable: status.confirmationAvailable !== false,
-          awaitingVerification: Boolean(status.awaitingVerification),
-          verifiedAt: status.verifiedAt ?? null,
-        }
-      : draft.email
-        ? {
-            ...draft.email,
-            verified: false,
-            awaitingVerification: Boolean(status.awaitingVerification),
-            confirmationAvailable: status.confirmationAvailable !== false,
-          }
-        : null;
+    const merged = mergeRemoteEmailStatus({
+      draftEmail: draft.email,
+      savedEmail: saved.email,
+      status,
+      emailEditActive: get().emailEditActive,
+    });
 
-    draft.email = nextEmail;
-    saved.email = nextEmail
-      ? {
-          ...nextEmail,
-        }
-      : null;
+    draft.email = merged.draftEmail;
+    saved.email = merged.savedEmail;
 
-    if (draft.rules[0] && !status.verified) {
+    const verifiedForDraft =
+      Boolean(merged.draftEmail?.verified) &&
+      Boolean(merged.draftEmail?.address);
+
+    if (draft.rules[0] && !verifiedForDraft) {
       draft.rules[0] = {
         ...draft.rules[0],
         channels: { ...draft.rules[0].channels, email: false },
@@ -252,6 +255,7 @@ export const useAlertsStore = create<AlertsStore>((set, get) => ({
       draft,
       saved,
       dirty: !configsEqual(saved, draft),
+      emailEditActive: merged.emailEditActive,
     });
   },
 
@@ -345,6 +349,7 @@ export const useAlertsStore = create<AlertsStore>((set, get) => ({
       closeConfirmOpen: false,
       notice: null,
       error: null,
+      emailEditActive: false,
     });
   },
 

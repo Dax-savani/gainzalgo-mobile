@@ -176,7 +176,7 @@ export function buildChartHtml(): string {
         background: { color: '${colors.backgroundMain}' },
         textColor: '${colors.textSecondary}',
         fontSize: 11,
-        attributionLogo: true
+        attributionLogo: false
       },
       grid: {
         vertLines: { color: '${colors.chartGrid}', style: 0 },

@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 
+import { isRecipientPermitted } from './rateLimitPolicy.js';
 import {
   alertEventSchema,
   emailSchema,
@@ -13,6 +14,14 @@ describe('validation', () => {
     assert.throws(() => emailSchema.parse('not-an-email'));
     assert.equal(isEmailAllowed('a@b.com', new Set(['a@b.com'])), true);
     assert.equal(isEmailAllowed('a@b.com', new Set()), false);
+    assert.equal(
+      isRecipientPermitted({
+        email: 'free@gmail.com',
+        mode: 'public',
+        allowlist: new Set(),
+      }),
+      true,
+    );
   });
 
   it('accepts eligible alert payloads and rejects replay/bootstrap', () => {

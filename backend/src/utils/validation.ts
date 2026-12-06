@@ -1,5 +1,10 @@
 import { z } from 'zod';
 
+import {
+  isRecipientPermitted,
+  type EmailRecipientMode,
+} from './rateLimitPolicy.js';
+
 export const emailSchema = z
   .string()
   .trim()
@@ -22,12 +27,27 @@ export const alertEventSchema = z.object({
 
 export type AlertEventPayload = z.infer<typeof alertEventSchema>;
 
+/**
+ * Allowlist-only check (legacy). Prefer isRecipientPermitted with mode.
+ * Empty allowlist rejects all addresses.
+ */
 export function isEmailAllowed(
   email: string,
   allowlist: Set<string>,
 ): boolean {
-  if (allowlist.size === 0) {
-    return false;
-  }
-  return allowlist.has(email.trim().toLowerCase());
+  return isRecipientPermitted({
+    email,
+    mode: 'allowlist',
+    allowlist,
+  });
 }
+
+export function assertRecipientModeAccess(options: {
+  email: string;
+  mode: EmailRecipientMode;
+  allowlist: Set<string>;
+}): boolean {
+  return isRecipientPermitted(options);
+}
+
+export type { EmailRecipientMode };
