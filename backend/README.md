@@ -59,7 +59,7 @@ npm start
 ## Physical device + local backend
 
 1. Run the backend on your computer.
-2. Set mobile `EXPO_PUBLIC_EMAIL_API_URL` to `http://<LAN-IP>:3001` (not `localhost`).
+2. Set `frontend/.env` `EXPO_PUBLIC_EMAIL_API_URL` to `http://<LAN-IP>:3001` (not `localhost`).
 3. For **verification links**, `PUBLIC_BASE_URL` must be reachable from the phone’s browser (LAN IP on same Wi‑Fi, or a deployed HTTPS URL). Email clients cannot open `localhost` on the phone as your computer.
 
 ## Deployment (Render / Railway)
@@ -69,7 +69,7 @@ npm start
 3. Set all environment variables on the host.
 4. Start command: `npm run migrate && npm run build && npm start`
 5. Health path: `/health`
-6. Set mobile `EXPO_PUBLIC_EMAIL_API_URL` to the public HTTPS URL.
+6. Set `frontend/.env` `EXPO_PUBLIC_EMAIL_API_URL` to the public HTTPS URL.
 7. Set `PUBLIC_BASE_URL` to the same public HTTPS origin.
 
 Hosting usually requires a paid or trial plan for always-on Postgres + web service. Do not assume a free tier is available.

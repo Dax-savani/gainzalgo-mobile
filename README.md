@@ -1,8 +1,19 @@
 # GainzAlgo Mobile (Technical Assessment)
 
-React Native + Expo demo for Android and iOS.
+React Native + Expo demo for Android and iOS, plus a Node email backend.
 
 Official scope: [`PROJECT_REQUIREMENTS.md`](./PROJECT_REQUIREMENTS.md).
+
+## Project structure
+
+```
+gainzalgo-mobile/
+├── frontend/          # Expo React Native app
+├── backend/           # Express + PostgreSQL email API (Render Root Directory)
+├── PROJECT_REQUIREMENTS.md
+├── README.md
+└── LICENSE
+```
 
 ## Scope
 
@@ -17,19 +28,42 @@ Out of scope: login, payments, broker/trading, multi-pair charts, full Screener.
 - Expo SDK 58 · React Native 0.88 · TypeScript  
 - TradingView Lightweight Charts v5 (locally bundled) · WebView bridge  
 - Zustand · AsyncStorage · Expo SecureStore  
-- Binance public REST + WebSocket (`data-api` / `data-stream`)
+- Binance public REST + WebSocket (`data-api` / `data-stream`)  
+- Backend: Express + PostgreSQL + Brevo
 
 Trial identifiers: `com.gainzalgo.mobile.trial` (Android package / iOS bundle).
 
-## Install and run
+## Install and run (frontend)
 
 ```bash
+cd frontend
 npm install
 npm start
 # or: npx expo start --dev-client
+# or: npx expo start --go --clear
 ```
 
-Public Binance market data does **not** require an API key. See `.env.example`.
+Public Binance market data does **not** require an API key. See `frontend/.env.example`.
+
+Set `frontend/.env`:
+
+```bash
+EXPO_PUBLIC_EMAIL_API_URL=https://your-deployed-backend
+```
+
+## Backend
+
+```bash
+cd backend
+npm install
+# configure backend/.env from backend/.env.example
+npm run migrate
+npm run dev
+```
+
+Render deployment uses Root Directory **`backend`** (unchanged by this restructure).
+
+Details: [`backend/README.md`](./backend/README.md).
 
 ## Market data
 
@@ -72,7 +106,7 @@ Open from bottom **Alerts**, overflow **Alerts**, or indicator bell.
 | --- | --- |
 | This chart | Timeframe dropdown, signal side, destination channels |
 | All alerts | Single BTC/USDT rule card, Save / Discard |
-| Destinations | Email (unverified without backend), Discord, HTTPS webhook |
+| Destinations | Email, Discord, HTTPS webhook |
 
 Edits update **draft** state. Saved rules stay active until **Save**. Closing with unsaved changes prompts discard confirmation.
 
@@ -85,7 +119,7 @@ Edits update **draft** state. Saved rules stay active until **Save**. Closing wi
 - Discord: HTTPS `discord.com` / `discordapp.com` webhook URL → SecureStore  
 - Generic webhook: public HTTPS only (no credentials in URL, no localhost/private hosts)  
 - **Send test alert** is explicit user action only  
-- Email confirmation/delivery requires a server-side provider (not included)
+- Email via Brevo through `backend/`
 
 ### Evaluation rules
 
@@ -98,48 +132,65 @@ Edits update **draft** state. Saved rules stay active until **Save**. Closing wi
 - Non-sensitive alert config → AsyncStorage  
 - Webhook URLs → Expo SecureStore  
 - Secrets are not logged, not committed, and not held in Zustand persistence snapshots  
-- `.gitignore` covers `.env*`, keystores, provisioning profiles, APK/IPA artifacts  
+- `.gitignore` covers `.env*`, keystores, provisioning profiles, APK/IPA artifacts, IDE/agent folders  
 
 ## Builds (prepared, not executed)
 
+Run EAS from `frontend/`:
+
 ```bash
+cd frontend
 # After Expo account / signing setup:
 eas build --profile preview --platform android   # APK
 eas build --profile preview --platform ios       # requires Apple signing
 ```
 
-`eas.json` defines `development`, `preview` (Android APK), and `production` profiles. Do not claim an installable IPA without Apple credentials.
+`frontend/eas.json` defines `development`, `preview` (Android APK), and `production` profiles. Do not claim an installable IPA without Apple credentials.
 
 ## Validation
 
+Frontend:
+
 ```bash
+cd frontend
+npm ci
 npm run bundle:chart
 npx tsc --noEmit
 npx expo-doctor
 npm test
 ```
 
+Backend:
+
+```bash
+cd backend
+npm ci
+npm run typecheck
+npm run build
+npm test
+```
+
 ## Email (Brevo backend)
 
-Mobile app → `EXPO_PUBLIC_EMAIL_API_URL` → `backend/` (Express + PostgreSQL) → Brevo transactional API.
+Mobile app (`frontend/`) → `EXPO_PUBLIC_EMAIL_API_URL` → `backend/` (Express + PostgreSQL) → Brevo transactional API.
 
-1. Copy `backend/.env.example` → `backend/.env` and set `BREVO_API_KEY`, `DATABASE_URL`, `PUBLIC_BASE_URL`, `INSTALLATION_TOKEN_SECRET`, `EMAIL_ALLOWED_RECIPIENTS`.
-2. `cd backend && npm install && npm run migrate && npm run dev`
-3. Set mobile `EXPO_PUBLIC_EMAIL_API_URL` (LAN IP for devices; public HTTPS for release). Never put Brevo keys in the app.
-4. Alerts → Destinations → enter allowlisted email → **Send confirmation link** → open inbox → **Confirm email** → app shows **Verified**.
+1. Copy `backend/.env.example` → `backend/.env` and set required secrets.  
+2. `cd backend && npm install && npm run migrate && npm run dev`  
+3. Set `frontend/.env` `EXPO_PUBLIC_EMAIL_API_URL` to the deployed HTTPS backend URL. Never put Brevo keys in the app.  
+4. Alerts → Destinations → allowlisted email → **Send confirmation link** → confirm in browser → **Verified**.  
 5. Enable Email on the saved rule and/or **Send test email**.
 
-Details: [`backend/README.md`](./backend/README.md). Provider acceptance ≠ inbox delivery. Gmail DKIM/DMARC warnings may block sends. Foreground signal evaluation only.
+Provider acceptance ≠ inbox delivery. Gmail DKIM/DMARC warnings may block sends. Foreground signal evaluation only.
 
 ## Architecture (brief)
 
-- `src/screens/ChartScreen.tsx` — composition root  
-- `src/services/marketData/` — Binance REST/WS  
-- `src/hooks/useReplayController.ts` — Replay orchestration  
-- `src/services/alerts/` — persistence, evaluation, delivery  
+- `frontend/src/screens/ChartScreen.tsx` — composition root  
+- `frontend/src/services/marketData/` — Binance REST/WS  
+- `frontend/src/hooks/useReplayController.ts` — Replay orchestration  
+- `frontend/src/services/alerts/` — persistence, evaluation, delivery  
 - `backend/` — Brevo email verification + alert delivery  
-- `src/utils/signalEngine.ts` — replaceable EMA engine  
-- `src/components/chart/chartHtml.ts` — LWC + markers + watermark  
+- `frontend/src/utils/signalEngine.ts` — replaceable EMA engine  
+- `frontend/src/components/chart/chartHtml.ts` — LWC + markers + watermark  
 
 ## Known limitations
 

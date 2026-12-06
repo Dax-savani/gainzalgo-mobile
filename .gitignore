@@ -2,12 +2,15 @@
 
 # dependencies
 node_modules/
+**/node_modules/
 
 # Expo
 .expo/
+**/.expo/
 dist/
 web-build/
 expo-env.d.ts
+**/expo-env.d.ts
 
 # Native
 .kotlin/
@@ -24,6 +27,7 @@ expo-env.d.ts
 .env
 .env.*
 !.env.example
+!**/.env.example
 *.secret
 secrets/
 credentials/
@@ -53,6 +57,8 @@ Thumbs.db
 # generated native folders
 /ios
 /android
+frontend/ios
+frontend/android
 
 # local builds and artifacts
 *.apk
@@ -63,3 +69,14 @@ Thumbs.db
 coverage/
 tmp/
 temp/
+
+# Local IDE / agent tooling (keep local; do not publish)
+.cursor/
+.cursorrules
+.idea/
+.vscode/
+AGENTS.md
+
+# Temporary leftovers if Expo locked old root folders during restructure
+src__old/
+assets__old/
